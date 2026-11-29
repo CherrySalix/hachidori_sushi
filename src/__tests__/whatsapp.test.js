@@ -33,81 +33,93 @@ describe('formatCurrency & calculateChange', () => {
 
 describe('WhatsApp builder', () => {
   it('generates exact Google Maps URL format', () => {
-    expect(buildGoogleMapsUrl(18.641422, -91.830199)).toBe(
-      'https://maps.google.com/?q=18.641422,-91.830199'
+    expect(buildGoogleMapsUrl(19.4326, -99.1332)).toBe(
+      'https://maps.google.com/?q=19.432600,-99.133200'
     );
   });
 
-  it('builds complete WhatsApp message for delivery with GPS, notes, and cash change', () => {
+  it('builds complete WhatsApp message with extras, notes, GPS, cash change, and subtotal disclaimer', () => {
     const message = buildWhatsAppMessage({
       businessName: 'Hachidori Sushi',
       items: [
         {
-          id: 'sushi-lito',
-          name: 'Sushi-Lito',
+          id: 'gohan-hachidori',
+          name: 'Gohan Hachidori',
           quantity: 1,
-          price: 155,
-          note: 'Sin picante, salsa aparte',
-        },
-        {
-          id: 'kushiague-queso',
-          name: 'Kushiague de Queso (3 pzas)',
-          quantity: 2,
-          price: 85,
-          note: '',
+          price: 170,
+          extras: [
+            { id: 'extra-pollo', label: 'Pollo (plancha o empanizado)', price: 40 },
+            { id: 'extra-salsa', label: 'Salsa extra', price: 15 },
+          ],
+          note: 'Salsa aparte',
         },
       ],
-      generalNote: 'Alergia al ajonjolí, incluir palillos',
+      generalNote: 'Incluir 2 pares de palillos',
       customerName: 'Ana López',
       deliveryType: 'delivery',
-      gpsUrl: 'https://maps.google.com/?q=18.641422,-91.830199',
-      addressReference: 'Casa azul portón negro, frente al parque',
+      deliveryLabel: 'Envío a domicilio (Mandadito)',
+      gpsUrl: 'https://maps.google.com/?q=19.432600,-99.133200',
+      addressReference: 'Casa azul portón negro',
       paymentMethod: 'cash',
       cashGiven: '500',
-      total: 325,
+      total: 170,
       currencySymbol: '$',
+      subtotalDisclaimer: 'Subtotal estimado: no incluye costo de mandadito.',
     });
 
-    expect(message).toContain('*Nuevo pedido - Hachidori Sushi*');
-    expect(message).toContain('1. 1x Sushi-Lito ($155)');
-    expect(message).toContain('Nota/Alergia: Sin picante, salsa aparte');
-    expect(message).toContain('2. 2x Kushiague de Queso (3 pzas) ($170)');
-    expect(message).toContain('*Nota general / Alergias:* Alergia al ajonjolí, incluir palillos');
+    expect(message).toContain('1. 1x Gohan Hachidori ($170)');
+    expect(message).toContain(
+      'Extras: Pollo (plancha o empanizado) (+$40), Salsa extra (+$15)'
+    );
+    expect(message).toContain('Nota/Alergia: Salsa aparte');
+    expect(message).toContain('*Nota general / Alergias:* Incluir 2 pares de palillos');
     expect(message).toContain('*Cliente:* Ana López');
     expect(message).toContain('*Modalidad:* Envío a domicilio (Mandadito)');
-    expect(message).toContain('*Ubicación GPS:* https://maps.google.com/?q=18.641422,-91.830199');
-    expect(message).toContain('*Referencia / Dirección:* Casa azul portón negro, frente al parque');
+    expect(message).toContain('*Ubicación GPS:* https://maps.google.com/?q=19.432600,-99.133200');
+    expect(message).toContain('*Referencia / Dirección:* Casa azul portón negro');
     expect(message).toContain('*Método de pago:* Efectivo');
-    expect(message).toContain('*Paga con:* $500 (Cambio: $175)');
-    expect(message).toContain('*TOTAL:* $325');
+    expect(message).toContain('*Paga con:* $500 (Cambio: $330)');
+    expect(message).toContain('*Subtotal estimado:* $170');
+    expect(message).toContain('_Subtotal estimado: no incluye costo de mandadito._');
   });
 
   it('builds WhatsApp message for pickup with transfer payment without GPS link', () => {
     const message = buildWhatsAppMessage({
       businessName: 'Hachidori Sushi',
-      items: [{ id: 'hachileta-clasica', name: 'Hachileta Clásica (2 pzas)', quantity: 1, price: 90, note: '' }],
+      items: [
+        {
+          id: 'cafe-latte',
+          name: 'Latte',
+          quantity: 1,
+          price: 75,
+          variant: { id: 'grande', label: 'Grande' },
+          note: '',
+        },
+      ],
       generalNote: '',
       customerName: 'Carlos Méndez',
       deliveryType: 'pickup',
-      gpsUrl: 'https://maps.google.com/?q=18.641422,-91.830199',
+      deliveryLabel: 'Recoger en tienda',
+      gpsUrl: 'https://maps.google.com/?q=19.432600,-99.133200',
       addressReference: 'Ignorar en pickup',
       paymentMethod: 'transfer',
       cashGiven: '',
-      total: 90,
+      total: 75,
     });
 
-    expect(message).toContain('*Modalidad:* Recoger en local');
+    expect(message).toContain('1. 1x Latte (Grande) ($75)');
+    expect(message).toContain('*Modalidad:* Recoger en tienda');
     expect(message).not.toContain('Ubicación GPS');
     expect(message).toContain('*Método de pago:* Transferencia');
-    expect(message).toContain('*TOTAL:* $90');
+    expect(message).toContain('*Subtotal estimado:* $75');
   });
 
   it('constructs valid wa.me URL with country code 52', () => {
     const url = buildWhatsAppUrl({
       countryCode: '52',
-      phone: '9381093629',
+      phone: '5500000000',
       message: 'Hola Hachidori',
     });
-    expect(url).toBe('https://wa.me/529381093629?text=Hola%20Hachidori');
+    expect(url).toBe('https://wa.me/525500000000?text=Hola%20Hachidori');
   });
 });

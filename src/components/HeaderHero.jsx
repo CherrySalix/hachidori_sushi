@@ -1,14 +1,63 @@
+import { useEffect, useState } from 'react';
 import { Flame, Phone, Plus, Sparkles } from 'lucide-react';
 import { formatPrice } from '../utils/formatCurrency.js';
 
 export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAdd }) {
   const { business, whatsappNumbers } = config;
+  const slides =
+    Array.isArray(business.heroSlides) && business.heroSlides.length > 0
+      ? business.heroSlides
+      : business.heroBackground
+        ? [business.heroBackground]
+        : [];
+  const [slideIndex, setSlideIndex] = useState(0);
+
+  useEffect(() => {
+    if (slides.length <= 1) return undefined;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return undefined;
+    }
+
+    const timer = window.setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % slides.length);
+    }, 4500);
+
+    return () => window.clearInterval(timer);
+  }, [slides.length]);
 
   return (
     <header
       className="relative overflow-hidden text-white"
       style={{ backgroundColor: 'var(--brand-dark)' }}
     >
+      {/* Carrusel de fondo oscuro a muy baja opacidad */}
+      {slides.length > 0 && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          {slides.map((src, index) => (
+            <img
+              key={`${src}-${index}`}
+              src={src}
+              alt=""
+              width={1200}
+              height={640}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
+                index === slideIndex ? 'opacity-20' : 'opacity-0'
+              }`}
+            />
+          ))}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(to bottom, color-mix(in srgb, var(--brand-dark) 80%, transparent), color-mix(in srgb, var(--brand-dark) 86%, transparent), var(--brand-dark))',
+            }}
+          />
+        </div>
+      )}
+
       {/* Motivo sutil japonés de nubes/olas inspirado en el branding local */}
       <svg
         aria-hidden="true"
@@ -33,6 +82,9 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
             <img
               src={business.logo}
               alt={`Logo de ${business.name}`}
+              width={72}
+              height={72}
+              fetchPriority="high"
               className="h-16 w-16 shrink-0 rounded-full border-2 object-cover shadow-md sm:h-18 sm:w-18"
               style={{ borderColor: 'var(--brand-accent)' }}
             />
@@ -56,10 +108,14 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
               <a
                 key={line.id}
                 href={`tel:${line.phone}`}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-semibold text-white transition hover:border-white/30 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-white/30 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2"
                 style={{ outlineColor: 'var(--brand-accent)' }}
               >
-                <Phone className="h-3.5 w-3.5" style={{ color: 'var(--brand-accent)' }} />
+                <Phone
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5"
+                  style={{ color: 'var(--brand-accent)' }}
+                />
                 <span className="tabular-nums">{line.display}</span>
               </a>
             ))}
@@ -68,12 +124,15 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
 
         {/* Tarjeta destacada de temporada (Sushi-Lito) */}
         {featuredProduct && (
-          <div className="mt-6 overflow-hidden rounded-2xl border border-white/12 bg-white/7 p-3.5 sm:p-5">
+          <div className="mt-6 overflow-hidden rounded-2xl border border-white/12 bg-white/8 p-3.5 backdrop-blur-xs sm:p-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_1fr] sm:items-center">
               <div className="relative overflow-hidden rounded-xl bg-black/40">
                 <img
                   src={featuredProduct.image}
                   alt={featuredProduct.name}
+                  width={320}
+                  height={192}
+                  fetchPriority="high"
                   className="h-48 w-full object-cover sm:h-44"
                 />
                 {featuredProduct.badge && (
@@ -84,7 +143,7 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
                       color: '#111315',
                     }}
                   >
-                    <Sparkles className="h-3 w-3" />
+                    <Sparkles aria-hidden="true" className="h-3 w-3" />
                     {featuredProduct.badge}
                   </span>
                 )}
@@ -119,7 +178,7 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
 
                   {featuredProduct.spicy && (
                     <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white/90">
-                      <Flame className="h-3.5 w-3.5 text-orange-400" />
+                      <Flame aria-hidden="true" className="h-3.5 w-3.5 text-orange-400" />
                       Toque picante · personalizable
                     </span>
                   )}
@@ -129,16 +188,16 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
                   <button
                     type="button"
                     onClick={() => onQuickAdd(featuredProduct)}
-                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition active:scale-[0.98] sm:flex-none"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition-transform active:scale-[0.98] sm:flex-none"
                     style={{ backgroundColor: 'var(--brand-primary)' }}
                   >
-                    <Plus className="h-4 w-4" />
+                    <Plus aria-hidden="true" className="h-4 w-4" />
                     Agregar al pedido
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectProduct(featuredProduct)}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/12"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/12"
                   >
                     Cambios o notas
                   </button>

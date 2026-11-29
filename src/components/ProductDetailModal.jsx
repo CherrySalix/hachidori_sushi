@@ -6,15 +6,24 @@ export function ProductDetailModal({
   product,
   currencySymbol,
   quickNoteSuggestions,
+  itemNotePlaceholder = 'Ej. Sin picante, sin queso crema, salsa aparte…',
   onClose,
   onAddToCart,
 }) {
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState('');
+  const [selectedExtras, setSelectedExtras] = useState([]);
+  const [selectedVariant, setSelectedVariant] = useState(null);
 
   useEffect(() => {
     setQuantity(1);
     setNote('');
+    setSelectedExtras([]);
+    setSelectedVariant(
+      Array.isArray(product?.variants) && product.variants.length > 0
+        ? product.variants[0]
+        : null
+    );
   }, [product?.id]);
 
   useEffect(() => {
@@ -31,7 +40,7 @@ export function ProductDetailModal({
     };
   }, [product, onClose]);
 
-  if (!product) return null;
+  if (!product || product.available === false) return null;
 
   const toggleQuickTag = (tag) => {
     const parts = note
@@ -51,13 +60,27 @@ export function ProductDetailModal({
     }
   };
 
+  const toggleExtra = (extra) => {
+    setSelectedExtras((prev) =>
+      prev.some((e) => e.id === extra.id)
+        ? prev.filter((e) => e.id !== extra.id)
+        : [...prev, extra]
+    );
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    onAddToCart(product, quantity, note);
+    onAddToCart(product, quantity, note, selectedExtras, selectedVariant);
     onClose();
   };
 
-  const totalLinePrice = product.price * quantity;
+  const baseUnitPrice = selectedVariant
+    ? selectedVariant.price !== undefined
+      ? Number(selectedVariant.price)
+      : Number(product.price) + Number(selectedVariant.priceDelta || 0)
+    : Number(product.price);
+  const extrasUnitTotal = selectedExtras.reduce((sum, e) => sum + Number(e.price || 0), 0);
+  const totalLinePrice = (baseUnitPrice + extrasUnitTotal) * quantity;
 
   return (
     <div
@@ -68,13 +91,15 @@ export function ProductDetailModal({
       onClick={onClose}
     >
       <div
-        className="animate-sheet-up relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-[var(--brand-surface)] shadow-2xl sm:max-w-lg sm:rounded-3xl"
+        className="animate-sheet-up relative max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-[var(--brand-surface)] shadow-2xl sm:max-w-lg sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative h-52 w-full bg-black/10 sm:h-60">
           <img
             src={product.image}
             alt={product.name}
+            width={512}
+            height={240}
             className="h-full w-full object-cover"
           />
           <button
@@ -83,7 +108,7 @@ export function ProductDetailModal({
             aria-label="Cerrar detalle del producto"
             className="absolute top-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
           >
-            <X className="h-5 w-5" />
+            <X aria-hidden="true" className="h-5 w-5" />
           </button>
           {product.badge && (
             <span
@@ -111,13 +136,13 @@ export function ProductDetailModal({
                 className="tabular-nums text-xl font-extrabold"
                 style={{ color: 'var(--brand-primary)' }}
               >
-                {formatPrice(product.price, currencySymbol)}
+                {formatPrice(baseUnitPrice, currencySymbol)}
               </span>
             </div>
 
             {product.spicy && (
               <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-orange-700">
-                <Flame className="h-3.5 w-3.5" />
+                <Flame aria-hidden="true" className="h-3.5 w-3.5" />
                 Incluye picante (puedes pedirlo sin picante abajo)
               </p>
             )}
@@ -139,6 +164,91 @@ export function ProductDetailModal({
             </div>
           </div>
 
+          {/* Variantes excluyentes (ej. tamaño, tipo de leche, presentación) */}
+          {Array.isArray(product.variants) && product.variants.length > 0 && (
+            <fieldset>
+              <legend className="text-sm font-bold text-[var(--brand-ink)]">
+                {product.variantsLabel || 'Elige una opción'}
+              </legend>
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {product.variants.map((variant) => {
+                  const checked = selectedVariant?.id === variant.id;
+                  const optionPrice =
+                    variant.price !== undefined
+                      ? Number(variant.price)
+                      : Number(product.price) + Number(variant.priceDelta || 0);
+                  return (
+                    <label
+                      key={variant.id}
+                      className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+                        checked
+                          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/8 font-semibold text-[var(--brand-ink)]'
+                          : 'border-black/12 bg-[var(--brand-bg)] text-[var(--brand-ink)] hover:border-black/25'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name={`variant-${product.id}`}
+                          checked={checked}
+                          onChange={() => setSelectedVariant(variant)}
+                          className="h-4 w-4 accent-[var(--brand-primary)]"
+                        />
+                        <span>{variant.label}</span>
+                      </span>
+                      <span
+                        className="tabular-nums shrink-0 font-bold"
+                        style={{ color: 'var(--brand-primary)' }}
+                      >
+                        {formatPrice(optionPrice, currencySymbol)}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+
+          {/* Extras con costo adicional */}
+          {Array.isArray(product.extras) && product.extras.length > 0 && (
+            <div>
+              <p className="text-sm font-bold text-[var(--brand-ink)]">
+                Agrega extras a tu platillo (opcional)
+              </p>
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {product.extras.map((extra) => {
+                  const checked = selectedExtras.some((e) => e.id === extra.id);
+                  return (
+                    <label
+                      key={extra.id}
+                      className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+                        checked
+                          ? 'border-[var(--brand-secondary)] bg-[var(--brand-secondary)]/10 font-semibold text-[var(--brand-ink)]'
+                          : 'border-black/12 bg-[var(--brand-bg)] text-[var(--brand-ink)] hover:border-black/25'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleExtra(extra)}
+                          className="h-4 w-4 accent-[var(--brand-secondary)]"
+                        />
+                        <span>{extra.label}</span>
+                      </span>
+                      <span
+                        className="tabular-nums shrink-0 font-bold"
+                        style={{ color: 'var(--brand-primary)' }}
+                      >
+                        +{formatPrice(extra.price, currencySymbol)}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Alergias o cambios por producto */}
           <div>
             <label
@@ -147,9 +257,6 @@ export function ProductDetailModal({
             >
               Notas, alergias o cambios en este platillo
             </label>
-            <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-              Toca una opción rápida o escribe indicaciones para cocina.
-            </p>
 
             <div className="mt-2.5 flex flex-wrap gap-2">
               {quickNoteSuggestions.map((tag) => {
@@ -185,7 +292,7 @@ export function ProductDetailModal({
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Ej. Sin picante, sin queso crema, salsa aparte, alergia al ajonjolí..."
+              placeholder={itemNotePlaceholder}
               className="mt-3 w-full rounded-xl border border-black/15 bg-[var(--brand-bg)] px-3.5 py-2.5 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:bg-white focus:outline-none"
             />
           </div>
@@ -199,7 +306,7 @@ export function ProductDetailModal({
                 aria-label="Disminuir cantidad"
                 className="flex h-12 w-11 items-center justify-center rounded-l-xl text-[var(--brand-ink)] hover:bg-black/5"
               >
-                <Minus className="h-4 w-4" />
+                <Minus aria-hidden="true" className="h-4 w-4" />
               </button>
               <span className="tabular-nums min-w-8 text-center text-base font-bold text-[var(--brand-ink)]">
                 {quantity}
@@ -210,7 +317,7 @@ export function ProductDetailModal({
                 aria-label="Aumentar cantidad"
                 className="flex h-12 w-11 items-center justify-center rounded-r-xl text-[var(--brand-ink)] hover:bg-black/5"
               >
-                <Plus className="h-4 w-4" />
+                <Plus aria-hidden="true" className="h-4 w-4" />
               </button>
             </div>
 

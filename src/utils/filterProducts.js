@@ -21,6 +21,7 @@ export function filterProducts(products, { categoryId = 'all', query = '' } = {}
   const normalizedQuery = normalizeText(query);
 
   return products.filter((product) => {
+    if (product.available === false) return false;
     const matchesCategory = categoryId === 'all' || product.category === categoryId;
     if (!matchesCategory) return false;
 

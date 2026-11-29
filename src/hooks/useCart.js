@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-function createLineId(productId, note = '') {
+function createLineId(productId, note = '', extras = [], variant = null) {
   const cleanNote = String(note ?? '').trim().toLowerCase();
-  return `${productId}::${cleanNote}`;
+  const variantKey = variant?.id ? String(variant.id) : '';
+  const extrasKey = [...extras]
+    .map((e) => e.id)
+    .sort()
+    .join(',');
+  return `${productId}::${variantKey}::${extrasKey}::${cleanNote}`;
 }
 
 function readStoredState(storageKey) {
@@ -33,39 +38,64 @@ export function useCart(storageKey) {
     }
   }, [storageKey, state]);
 
-  const addItem = useCallback((product, quantity = 1, note = '') => {
-    const trimmedNote = String(note ?? '').trim();
-    const qty = Math.max(1, Number(quantity) || 1);
-    const lineId = createLineId(product.id, trimmedNote);
+  const addItem = useCallback(
+    (product, quantity = 1, note = '', selectedExtras = [], selectedVariant = null) => {
+      if (!product || product.available === false) return;
+      const trimmedNote = String(note ?? '').trim();
+      const qty = Math.max(1, Number(quantity) || 1);
 
-    setState((prev) => {
-      const existingIndex = prev.items.findIndex((item) => item.lineId === lineId);
-      if (existingIndex >= 0) {
-        const updated = [...prev.items];
-        updated[existingIndex] = {
-          ...updated[existingIndex],
-          quantity: updated[existingIndex].quantity + qty,
+      const cleanVariant = selectedVariant
+        ? {
+            id: selectedVariant.id,
+            label: selectedVariant.label,
+            price:
+              selectedVariant.price !== undefined
+                ? Number(selectedVariant.price)
+                : Number(product.price) + Number(selectedVariant.priceDelta || 0),
+          }
+        : null;
+
+      const basePrice = cleanVariant ? cleanVariant.price : Number(product.price);
+      const cleanExtras = Array.isArray(selectedExtras)
+        ? selectedExtras.map((e) => ({ id: e.id, label: e.label, price: Number(e.price) || 0 }))
+        : [];
+      const extrasTotal = cleanExtras.reduce((sum, e) => sum + e.price, 0);
+      const unitPrice = basePrice + extrasTotal;
+      const lineId = createLineId(product.id, trimmedNote, cleanExtras, cleanVariant);
+
+      setState((prev) => {
+        const existingIndex = prev.items.findIndex((item) => item.lineId === lineId);
+        if (existingIndex >= 0) {
+          const updated = [...prev.items];
+          updated[existingIndex] = {
+            ...updated[existingIndex],
+            quantity: updated[existingIndex].quantity + qty,
+          };
+          return { ...prev, items: updated };
+        }
+
+        return {
+          ...prev,
+          items: [
+            ...prev.items,
+            {
+              lineId,
+              id: product.id,
+              name: product.name,
+              basePrice,
+              price: unitPrice,
+              variant: cleanVariant,
+              extras: cleanExtras,
+              image: product.image,
+              quantity: qty,
+              note: trimmedNote,
+            },
+          ],
         };
-        return { ...prev, items: updated };
-      }
-
-      return {
-        ...prev,
-        items: [
-          ...prev.items,
-          {
-            lineId,
-            id: product.id,
-            name: product.name,
-            price: product.price,
-            image: product.image,
-            quantity: qty,
-            note: trimmedNote,
-          },
-        ],
-      };
-    });
-  }, []);
+      });
+    },
+    []
+  );
 
   const updateQuantity = useCallback((lineId, delta) => {
     setState((prev) => {
@@ -86,7 +116,12 @@ export function useCart(storageKey) {
       const target = prev.items.find((item) => item.lineId === lineId);
       if (!target) return prev;
 
-      const nextLineId = createLineId(target.id, trimmed);
+      const nextLineId = createLineId(
+        target.id,
+        trimmed,
+        target.extras || [],
+        target.variant || null
+      );
       if (nextLineId === lineId) {
         return {
           ...prev,
@@ -96,7 +131,6 @@ export function useCart(storageKey) {
         };
       }
 
-      // Si ya existe otra línea con el mismo producto y esa nota, unificar cantidades
       const duplicate = prev.items.find((item) => item.lineId === nextLineId);
       if (duplicate) {
         return {

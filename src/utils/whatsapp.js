@@ -21,12 +21,14 @@ export function buildWhatsAppMessage({
   generalNote = '',
   customerName = '',
   deliveryType = 'pickup',
+  deliveryLabel = '',
   gpsUrl = '',
   addressReference = '',
   paymentMethod = 'cash',
   cashGiven = '',
   total = 0,
   currencySymbol = '$',
+  subtotalDisclaimer = '',
 }) {
   const lines = [];
 
@@ -36,9 +38,19 @@ export function buildWhatsAppMessage({
   lines.push('*Detalle del pedido:*');
   items.forEach((item, index) => {
     const lineTotal = item.price * item.quantity;
+    const variantPart = item.variant?.label ? ` (${item.variant.label})` : '';
     lines.push(
-      `${index + 1}. ${item.quantity}x ${item.name} (${formatPrice(lineTotal, currencySymbol)})`
+      `${index + 1}. ${item.quantity}x ${item.name}${variantPart} (${formatPrice(
+        lineTotal,
+        currencySymbol
+      )})`
     );
+    if (Array.isArray(item.extras) && item.extras.length > 0) {
+      const extrasText = item.extras
+        .map((e) => `${e.label} (+${formatPrice(e.price, currencySymbol)})`)
+        .join(', ');
+      lines.push(`   Extras: ${extrasText}`);
+    }
     if (item.note && item.note.trim()) {
       lines.push(`   Nota/Alergia: ${item.note.trim()}`);
     }
@@ -53,9 +65,9 @@ export function buildWhatsAppMessage({
   lines.push(`*Cliente:* ${customerName.trim()}`);
 
   const isDelivery = deliveryType === 'delivery';
-  lines.push(
-    `*Modalidad:* ${isDelivery ? 'Envío a domicilio (Mandadito)' : 'Recoger en local'}`
-  );
+  const resolvedDelivery =
+    deliveryLabel?.trim() || (isDelivery ? 'Envío a domicilio' : 'Recoger en local');
+  lines.push(`*Modalidad:* ${resolvedDelivery}`);
 
   if (isDelivery) {
     if (gpsUrl && gpsUrl.trim()) {
@@ -82,7 +94,10 @@ export function buildWhatsAppMessage({
     }
   }
 
-  lines.push(`*TOTAL:* ${formatPrice(total, currencySymbol)}`);
+  lines.push(`*Subtotal estimado:* ${formatPrice(total, currencySymbol)}`);
+  if (subtotalDisclaimer && subtotalDisclaimer.trim()) {
+    lines.push(`_${subtotalDisclaimer.trim()}_`);
+  }
 
   return lines.join('\n');
 }

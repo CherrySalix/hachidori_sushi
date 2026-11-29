@@ -7,6 +7,7 @@ export function StickyFilterBar({
   searchQuery,
   onSearchChange,
   totalResults,
+  searchPlaceholder = 'Buscar platillo o ingrediente…',
 }) {
   return (
     <div
@@ -24,7 +25,7 @@ export function StickyFilterBar({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar rollo, ingrediente, jalapeño, camarón..."
+            placeholder={searchPlaceholder}
             aria-label="Buscar productos en el menú"
             className="min-h-[44px] w-full rounded-xl border border-black/12 bg-white py-2.5 pr-11 pl-10 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
           />

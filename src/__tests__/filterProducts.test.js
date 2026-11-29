@@ -16,11 +16,20 @@ describe('filterProducts', () => {
   });
 
   it('filters strictly by category when selected', () => {
-    const kushiagues = filterProducts(businessConfig.products, {
-      categoryId: 'kushiagues',
+    const entradas = filterProducts(businessConfig.products, {
+      categoryId: 'entradas',
       query: '',
     });
-    expect(kushiagues.length).toBeGreaterThan(0);
-    expect(kushiagues.every((p) => p.category === 'kushiagues')).toBe(true);
+    expect(entradas.length).toBeGreaterThan(0);
+    expect(entradas.every((p) => p.category === 'entradas')).toBe(true);
+  });
+
+  it('excludes products marked with available: false', () => {
+    const sample = [
+      { id: 'activo', name: 'Rollo Activo', category: 'frescos', available: true },
+      { id: 'agotado', name: 'Rollo Agotado', category: 'frescos', available: false },
+    ];
+    const results = filterProducts(sample, { categoryId: 'all', query: '' });
+    expect(results.map((p) => p.id)).toEqual(['activo']);
   });
 });

@@ -29,15 +29,22 @@ export function CheckoutDrawer({
   onRemoveItem,
   onClearCart,
 }) {
-  const defaultPhone =
+  const primaryPhone =
     config.whatsappNumbers.find((n) => n.isPrimary)?.phone ||
     config.whatsappNumbers[0]?.phone ||
     '';
 
+  const deliveryOptions =
+    Array.isArray(config.deliveryOptions) && config.deliveryOptions.length > 0
+      ? config.deliveryOptions
+      : [
+          { id: 'pickup', label: 'Recoger en local', description: '' },
+          { id: 'delivery', label: 'Envío a domicilio', description: '' },
+        ];
+
   const [customerName, setCustomerName] = useState('');
   const [nameError, setNameError] = useState('');
-  const [selectedPhone, setSelectedPhone] = useState(defaultPhone);
-  const [deliveryType, setDeliveryType] = useState('pickup');
+  const [deliveryType, setDeliveryType] = useState(deliveryOptions[0].id);
   const [addressReference, setAddressReference] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [cashGiven, setCashGiven] = useState('');
@@ -45,6 +52,8 @@ export function CheckoutDrawer({
 
   const geo = useGeolocation();
   const currencySymbol = config.business.currencySymbol;
+  const activeDeliveryOption =
+    deliveryOptions.find((opt) => opt.id === deliveryType) || deliveryOptions[0];
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -72,20 +81,24 @@ export function CheckoutDrawer({
         items,
         generalNote,
         customerName: customerName || '(Tu nombre)',
-        deliveryType,
+        deliveryType: activeDeliveryOption.id,
+        deliveryLabel: activeDeliveryOption.label,
         gpsUrl: geo.location?.url || '',
         addressReference,
         paymentMethod,
         cashGiven,
         total: subtotal,
         currencySymbol,
+        subtotalDisclaimer: config.business.subtotalDisclaimer,
       }),
     [
       config.business.name,
+      config.business.subtotalDisclaimer,
       items,
       generalNote,
       customerName,
-      deliveryType,
+      activeDeliveryOption.id,
+      activeDeliveryOption.label,
       geo.location?.url,
       addressReference,
       paymentMethod,
@@ -109,18 +122,20 @@ export function CheckoutDrawer({
       items,
       generalNote,
       customerName,
-      deliveryType,
+      deliveryType: activeDeliveryOption.id,
+      deliveryLabel: activeDeliveryOption.label,
       gpsUrl: geo.location?.url || '',
       addressReference,
       paymentMethod,
       cashGiven,
       total: subtotal,
       currencySymbol,
+      subtotalDisclaimer: config.business.subtotalDisclaimer,
     });
 
     return buildWhatsAppUrl({
       countryCode: config.business.countryCode,
-      phone: selectedPhone,
+      phone: primaryPhone,
       message,
     });
   };
@@ -187,14 +202,15 @@ export function CheckoutDrawer({
           onSubmit={handleConfirmWhatsApp}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+          <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
           {items.length === 0 ? (
             <div className="rounded-2xl border border-black/10 bg-white p-8 text-center">
               <p className="text-base font-bold text-[var(--brand-ink)]">
                 Tu carrito está vacío
               </p>
               <p className="mt-1 text-sm text-[var(--brand-muted)]">
-                Agrega rollos, kushiagues o hachiletas desde el catálogo para hacer tu pedido.
+                {config.uiText?.emptyCartHint ||
+                  'Agrega platillos desde el catálogo para armar tu pedido.'}
               </p>
               <button
                 type="button"
@@ -229,19 +245,43 @@ export function CheckoutDrawer({
                       className="rounded-2xl border border-black/8 bg-white p-3.5 shadow-xs"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold text-[var(--brand-ink)]">{item.name}</p>
-                          <p
-                            className="tabular-nums text-sm font-bold"
-                            style={{ color: 'var(--brand-primary)' }}
-                          >
-                            {formatPrice(item.price * item.quantity, currencySymbol)}
-                            {item.quantity > 1 && (
-                              <span className="ml-1.5 text-xs font-normal text-[var(--brand-muted)]">
-                                ({formatPrice(item.price, currencySymbol)} c/u)
-                              </span>
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          {item.image && (
+                            <img
+                              src={item.image}
+                              alt={item.name}
+                              width={56}
+                              height={56}
+                              className="h-14 w-14 shrink-0 rounded-xl bg-black/5 object-cover"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-[var(--brand-ink)]">{item.name}</p>
+                            {item.variant?.label && (
+                              <p className="text-xs font-medium text-[var(--brand-muted)]">
+                                {item.variant.label}
+                              </p>
                             )}
-                          </p>
+                            <p
+                              className="tabular-nums text-sm font-bold"
+                              style={{ color: 'var(--brand-primary)' }}
+                            >
+                              {formatPrice(item.price * item.quantity, currencySymbol)}
+                              {item.quantity > 1 && (
+                                <span className="ml-1.5 text-xs font-normal text-[var(--brand-muted)]">
+                                  ({formatPrice(item.price, currencySymbol)} c/u)
+                                </span>
+                              )}
+                            </p>
+                            {Array.isArray(item.extras) && item.extras.length > 0 && (
+                              <p className="mt-1 text-xs text-[var(--brand-muted)]">
+                                <strong className="font-semibold text-[var(--brand-ink)]">Extras:</strong>{' '}
+                                {item.extras
+                                  .map((e) => `${e.label} (+${formatPrice(e.price, currencySymbol)})`)
+                                  .join(', ')}
+                              </p>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-1.5">
@@ -284,7 +324,10 @@ export function CheckoutDrawer({
                           type="text"
                           value={item.note}
                           onChange={(e) => onUpdateItemNote(item.lineId, e.target.value)}
-                          placeholder="Cambios o alergias para este platillo (ej. sin picante, salsa aparte)"
+                          placeholder={
+                            config.uiText?.itemNotePlaceholder ||
+                            'Cambios o alergias para este platillo…'
+                          }
                           aria-label={`Nota para ${item.name}`}
                           className="min-h-[40px] w-full rounded-xl border border-black/10 bg-[var(--brand-bg)] px-3 py-2 text-xs text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:bg-white focus:outline-none"
                         />
@@ -302,15 +345,15 @@ export function CheckoutDrawer({
                 >
                   Nota general del pedido / Alergias
                 </label>
-                <p className="mt-0.5 text-xs text-[var(--brand-muted)]">
-                  Indica alergias importantes, cubiertos, salsa de soya extra, etc.
-                </p>
                 <textarea
                   id="general-order-note"
                   rows={2}
                   value={generalNote}
                   onChange={(e) => onGeneralNoteChange(e.target.value)}
-                  placeholder="Ej. Alergia a mariscos en uno de los rollos, incluir 2 pares de palillos..."
+                  placeholder={
+                    config.uiText?.generalNotePlaceholder ||
+                    'Ej. Alergias, salsas extras, cubiertos extra, etc.'
+                  }
                   className="mt-2 w-full rounded-xl border border-black/12 bg-[var(--brand-bg)] px-3.5 py-2.5 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:bg-white focus:outline-none"
                 />
               </section>
@@ -347,37 +390,6 @@ export function CheckoutDrawer({
                     </p>
                   )}
                 </div>
-
-                {/* Selector de línea WhatsApp (si hay más de una) */}
-                {config.whatsappNumbers.length > 1 && (
-                  <div>
-                    <span className="block text-sm font-bold text-[var(--brand-ink)]">
-                      Enviar pedido al WhatsApp
-                    </span>
-                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {config.whatsappNumbers.map((line) => {
-                        const active = selectedPhone === line.phone;
-                        return (
-                          <button
-                            key={line.id}
-                            type="button"
-                            onClick={() => setSelectedPhone(line.phone)}
-                            className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition ${
-                              active
-                                ? 'border-[var(--brand-secondary)] bg-[var(--brand-secondary)]/10 text-[var(--brand-ink)]'
-                                : 'border-black/12 bg-[var(--brand-bg)] text-[var(--brand-muted)]'
-                            }`}
-                          >
-                            <span>{line.label}</span>
-                            <span className="tabular-nums font-bold text-[var(--brand-ink)]">
-                              {line.display}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </section>
 
               {/* 4. Modalidad de entrega + GPS */}
@@ -386,62 +398,49 @@ export function CheckoutDrawer({
                   Tipo de entrega
                 </span>
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('pickup')}
-                    className={`flex min-h-[52px] items-center gap-3 rounded-xl border p-3 text-left transition ${
-                      deliveryType === 'pickup'
-                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/8'
-                        : 'border-black/12 bg-[var(--brand-bg)]'
-                    }`}
-                  >
-                    <Store
-                      className="h-5 w-5 shrink-0"
-                      style={{
-                        color:
-                          deliveryType === 'pickup'
-                            ? 'var(--brand-primary)'
-                            : 'var(--brand-muted)',
-                      }}
-                    />
-                    <div>
-                      <p className="text-sm font-bold text-[var(--brand-ink)]">
-                        Recoger en local
-                      </p>
-                      <p className="text-xs text-[var(--brand-muted)]">Sin costo de envío</p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('delivery')}
-                    className={`flex min-h-[52px] items-center gap-3 rounded-xl border p-3 text-left transition ${
-                      deliveryType === 'delivery'
-                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/8'
-                        : 'border-black/12 bg-[var(--brand-bg)]'
-                    }`}
-                  >
-                    <Truck
-                      className="h-5 w-5 shrink-0"
-                      style={{
-                        color:
-                          deliveryType === 'delivery'
-                            ? 'var(--brand-primary)'
-                            : 'var(--brand-muted)',
-                      }}
-                    />
-                    <div>
-                      <p className="text-sm font-bold text-[var(--brand-ink)]">
-                        Envío a domicilio
-                      </p>
-                      <p className="text-xs text-[var(--brand-muted)]">Mandadito</p>
-                    </div>
-                  </button>
+                <div
+                  className={`grid grid-cols-1 gap-2.5 ${
+                    deliveryOptions.length > 1 ? 'sm:grid-cols-2' : ''
+                  }`}
+                >
+                  {deliveryOptions.map((option) => {
+                    const isSelected = activeDeliveryOption.id === option.id;
+                    const Icon = option.id === 'delivery' ? Truck : Store;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setDeliveryType(option.id)}
+                        className={`flex min-h-[52px] items-center gap-3 rounded-xl border p-3 text-left transition ${
+                          isSelected
+                            ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/8'
+                            : 'border-black/12 bg-[var(--brand-bg)]'
+                        }`}
+                      >
+                        <Icon
+                          aria-hidden="true"
+                          className="h-5 w-5 shrink-0"
+                          style={{
+                            color: isSelected ? 'var(--brand-primary)' : 'var(--brand-muted)',
+                          }}
+                        />
+                        <div>
+                          <p className="text-sm font-bold text-[var(--brand-ink)]">
+                            {option.label}
+                          </p>
+                          {option.description && (
+                            <p className="text-xs text-[var(--brand-muted)]">
+                              {option.description}
+                            </p>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Sección de Ubicación GPS cuando elige Envío a domicilio */}
-                {deliveryType === 'delivery' && (
+                {activeDeliveryOption.id === 'delivery' && (
                   <div className="space-y-3 rounded-xl border border-black/10 bg-[var(--brand-bg)] p-3.5">
                     <div className="flex flex-col gap-2">
                       <button
@@ -507,7 +506,10 @@ export function CheckoutDrawer({
                         type="text"
                         value={addressReference}
                         onChange={(e) => setAddressReference(e.target.value)}
-                        placeholder="Ej. Calle 20 #45, portón blanco o pega un link de Maps"
+                        placeholder={
+                          config.uiText?.addressReferencePlaceholder ||
+                          'Ej. Casa azul, portón negro o pega un link de Maps'
+                        }
                         className="mt-1.5 min-h-[44px] w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:outline-none sm:text-sm"
                       />
                     </div>
@@ -562,7 +564,7 @@ export function CheckoutDrawer({
                       inputMode="decimal"
                       value={cashGiven}
                       onChange={(e) => setCashGiven(e.target.value)}
-                      placeholder={`Ej. 500 (Total actual: ${formatPrice(
+                      placeholder={`Ej. 500 (Subtotal estimado: ${formatPrice(
                         subtotal,
                         currencySymbol
                       )})`}
@@ -600,9 +602,9 @@ export function CheckoutDrawer({
           {/* Footer fijo cuando hay productos */}
           {items.length > 0 && (
             <div className="shrink-0 border-t border-black/10 bg-white px-4 py-4 shadow-[0_-6px_20px_rgba(0,0,0,0.06)] sm:px-6">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-[var(--brand-muted)]">
-                  Total del pedido
+                  Subtotal estimado
                 </span>
                 <span
                   className="tabular-nums text-2xl font-extrabold"
@@ -611,6 +613,11 @@ export function CheckoutDrawer({
                   {formatPrice(subtotal, currencySymbol)}
                 </span>
               </div>
+              {config.business.subtotalDisclaimer && (
+                <p className="mt-1.5 mb-3 text-[11px] leading-relaxed text-[var(--brand-muted)]">
+                  {config.business.subtotalDisclaimer}
+                </p>
+              )}
 
               <div className="flex gap-2">
                 <button

@@ -31,13 +31,22 @@ export function App() {
     root.style.setProperty('--brand-primary', theme.primary);
     root.style.setProperty('--brand-secondary', theme.secondary);
     root.style.setProperty('--brand-accent', theme.accent);
+
+    document.title = `${businessConfig.business.name} — Catálogo Digital y Pedidos por WhatsApp`;
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', theme.dark);
+    }
   }, []);
 
-  const featuredProduct = useMemo(
-    () =>
-      businessConfig.products.find((p) => p.featured) ||
-      businessConfig.products[0],
+  const availableProducts = useMemo(
+    () => businessConfig.products.filter((p) => p.available !== false),
     []
+  );
+
+  const featuredProduct = useMemo(
+    () => availableProducts.find((p) => p.featured) || availableProducts[0],
+    [availableProducts]
   );
 
   const filteredProducts = useMemo(
@@ -49,6 +58,19 @@ export function App() {
     [activeCategory, searchQuery]
   );
 
+  // Agrupa por categoría cuando la vista es "Todos" sin búsqueda activa para escanear rápido en móvil
+  const groupedSections = useMemo(() => {
+    if (activeCategory !== 'all' || searchQuery.trim() !== '') return null;
+
+    return businessConfig.categories
+      .filter((c) => c.id !== 'all')
+      .map((cat) => ({
+        ...cat,
+        items: filteredProducts.filter((p) => p.category === cat.id),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [activeCategory, searchQuery, filteredProducts]);
+
   const showToast = (text) => {
     setToastMessage(text);
     window.clearTimeout(showToast._timer);
@@ -56,18 +78,25 @@ export function App() {
   };
 
   const handleQuickAdd = (product) => {
+    if (product.available === false) return;
     cart.addItem(product, 1, '');
     showToast(`Agregado: ${product.name}`);
   };
 
-  const handleModalAdd = (product, quantity, note) => {
-    cart.addItem(product, quantity, note);
+  const handleModalAdd = (
+    product,
+    quantity,
+    note,
+    selectedExtras = [],
+    selectedVariant = null
+  ) => {
+    if (product.available === false) return;
+    cart.addItem(product, quantity, note, selectedExtras, selectedVariant);
     showToast(`Agregado (${quantity}x): ${product.name}`);
   };
 
   const activeCategoryLabel =
-    businessConfig.categories.find((c) => c.id === activeCategory)?.label ||
-    'Menú';
+    businessConfig.categories.find((c) => c.id === activeCategory)?.label || 'Menú';
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -85,6 +114,7 @@ export function App() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         totalResults={filteredProducts.length}
+        searchPlaceholder={businessConfig.uiText?.searchPlaceholder}
       />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 sm:px-6">
@@ -101,7 +131,7 @@ export function App() {
         {filteredProducts.length === 0 ? (
           <div className="rounded-2xl border border-black/10 bg-white p-8 text-center">
             <p className="text-base font-bold text-[var(--brand-ink)]">
-              No encontramos platillos con "{searchQuery}"
+              No encontramos platillos con &ldquo;{searchQuery}&rdquo;
             </p>
             <p className="mt-1 text-sm text-[var(--brand-muted)]">
               Prueba buscando otro ingrediente o vuelve a ver todos los productos.
@@ -118,8 +148,38 @@ export function App() {
               Ver todo el menú
             </button>
           </div>
+        ) : groupedSections ? (
+          <div className="space-y-8">
+            {groupedSections.map((group) => (
+              <section key={group.id} aria-labelledby={`cat-heading-${group.id}`}>
+                <div className="mb-3 flex items-baseline justify-between border-b border-black/8 pb-1.5">
+                  <h3
+                    id={`cat-heading-${group.id}`}
+                    className="text-base font-extrabold text-[var(--brand-ink)] sm:text-lg"
+                  >
+                    {group.label}
+                  </h3>
+                  <span className="tabular-nums text-xs font-medium text-[var(--brand-muted)]">
+                    {group.items.length}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
+                  {group.items.map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      currencySymbol={businessConfig.business.currencySymbol}
+                      quantityInCart={cart.getProductQuantity(product.id)}
+                      onQuickAdd={handleQuickAdd}
+                      onOpenDetail={setSelectedProduct}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
             {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}
@@ -159,6 +219,7 @@ export function App() {
         product={selectedProduct}
         currencySymbol={businessConfig.business.currencySymbol}
         quickNoteSuggestions={businessConfig.quickNoteSuggestions}
+        itemNotePlaceholder={businessConfig.uiText?.itemNotePlaceholder}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleModalAdd}
       />
