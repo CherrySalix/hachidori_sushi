@@ -273,6 +273,20 @@ export function CheckoutDrawer({
                                 </span>
                               )}
                             </p>
+                            {Array.isArray(item.combo) && item.combo.length > 0 && (
+                              <ul className="mt-1 space-y-0.5 text-xs text-[var(--brand-muted)]">
+                                {item.combo.map((group) => (
+                                  <li key={group.groupId}>
+                                    <strong className="font-semibold text-[var(--brand-ink)]">
+                                      {group.label}:
+                                    </strong>{' '}
+                                    {group.choices
+                                      .map((c) => `${c.quantity}x ${c.label}`)
+                                      .join(', ')}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
                             {Array.isArray(item.extras) && item.extras.length > 0 && (
                               <p className="mt-1 text-xs text-[var(--brand-muted)]">
                                 <strong className="font-semibold text-[var(--brand-ink)]">Extras:</strong>{' '}

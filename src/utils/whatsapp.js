@@ -45,6 +45,14 @@ export function buildWhatsAppMessage({
         currencySymbol
       )})`
     );
+    if (Array.isArray(item.combo) && item.combo.length > 0) {
+      item.combo.forEach((group) => {
+        const choicesText = group.choices
+          .map((c) => `${c.quantity}x ${c.label}`)
+          .join(', ');
+        lines.push(`   • ${group.label}: ${choicesText}`);
+      });
+    }
     if (Array.isArray(item.extras) && item.extras.length > 0) {
       const extrasText = item.extras
         .map((e) => `${e.label} (+${formatPrice(e.price, currencySymbol)})`)

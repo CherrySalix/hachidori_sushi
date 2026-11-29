@@ -1,9 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Flame, Minus, Plus, X } from 'lucide-react';
 import { formatPrice } from '../utils/formatCurrency.js';
 
+function resolveGroupOptions(group, allProducts) {
+  if (Array.isArray(group.options) && group.options.length > 0) {
+    return group.options.map((opt) =>
+      typeof opt === 'string' ? { id: opt, label: opt } : opt
+    );
+  }
+  const categories = Array.isArray(group.fromCategories) ? group.fromCategories : [];
+  const excluded = new Set(Array.isArray(group.excludeIds) ? group.excludeIds : []);
+  return allProducts
+    .filter(
+      (p) =>
+        p.available !== false &&
+        categories.includes(p.category) &&
+        !excluded.has(p.id)
+    )
+    .map((p) => ({ id: p.id, label: p.name }));
+}
+
 export function ProductDetailModal({
   product,
+  allProducts = [],
   currencySymbol,
   quickNoteSuggestions,
   itemNotePlaceholder = 'Ej. Sin picante, sin queso crema, salsa aparte…',
@@ -14,11 +33,13 @@ export function ProductDetailModal({
   const [note, setNote] = useState('');
   const [selectedExtras, setSelectedExtras] = useState([]);
   const [selectedVariant, setSelectedVariant] = useState(null);
+  const [comboCounts, setComboCounts] = useState({});
 
   useEffect(() => {
     setQuantity(1);
     setNote('');
     setSelectedExtras([]);
+    setComboCounts({});
     setSelectedVariant(
       Array.isArray(product?.variants) && product.variants.length > 0
         ? product.variants[0]
@@ -40,7 +61,46 @@ export function ProductDetailModal({
     };
   }, [product, onClose]);
 
+  const resolvedComboGroups = useMemo(() => {
+    if (!Array.isArray(product?.comboGroups)) return [];
+    return product.comboGroups.map((group) => ({
+      ...group,
+      resolvedOptions: resolveGroupOptions(group, allProducts),
+    }));
+  }, [product, allProducts]);
+
   if (!product || product.available === false) return null;
+
+  const getGroupTotal = (groupId) =>
+    Object.values(comboCounts[groupId] || {}).reduce((sum, n) => sum + n, 0);
+
+  const totalRequiredPick = resolvedComboGroups.reduce((sum, g) => sum + g.pick, 0);
+  const totalPicked = resolvedComboGroups.reduce(
+    (sum, g) => sum + getGroupTotal(g.id),
+    0
+  );
+  const isComboComplete = resolvedComboGroups.every(
+    (g) => getGroupTotal(g.id) === g.pick
+  );
+
+  const updateComboOption = (groupId, optionLabel, delta, maxPick) => {
+    setComboCounts((prev) => {
+      const currentGroup = { ...(prev[groupId] || {}) };
+      const currentSum = Object.values(currentGroup).reduce((sum, n) => sum + n, 0);
+      const currentVal = currentGroup[optionLabel] || 0;
+      const nextVal = currentVal + delta;
+
+      if (nextVal < 0) return prev;
+      if (delta > 0 && currentSum >= maxPick) return prev;
+
+      if (nextVal === 0) {
+        delete currentGroup[optionLabel];
+      } else {
+        currentGroup[optionLabel] = nextVal;
+      }
+      return { ...prev, [groupId]: currentGroup };
+    });
+  };
 
   const toggleQuickTag = (tag) => {
     const parts = note
@@ -70,7 +130,20 @@ export function ProductDetailModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onAddToCart(product, quantity, note, selectedExtras, selectedVariant);
+    if (!isComboComplete) return;
+
+    const selectedCombo = resolvedComboGroups.map((group) => {
+      const groupMap = comboCounts[group.id] || {};
+      return {
+        groupId: group.id,
+        label: group.label,
+        choices: Object.entries(groupMap)
+          .filter(([, count]) => count > 0)
+          .map(([label, count]) => ({ label, quantity: count })),
+      };
+    });
+
+    onAddToCart(product, quantity, note, selectedExtras, selectedVariant, selectedCombo);
     onClose();
   };
 
@@ -164,7 +237,86 @@ export function ProductDetailModal({
             </div>
           </div>
 
-          {/* Variantes excluyentes (ej. tamaño, tipo de leche, presentación) */}
+          {/* Grupos armables de promoción / paquete */}
+          {resolvedComboGroups.length > 0 && (
+            <div className="space-y-4">
+              {resolvedComboGroups.map((group) => {
+                const picked = getGroupTotal(group.id);
+                const done = picked === group.pick;
+                return (
+                  <div
+                    key={group.id}
+                    className="rounded-2xl border border-black/10 bg-[var(--brand-bg)] p-3.5"
+                  >
+                    <div className="mb-2.5 flex items-center justify-between gap-2">
+                      <p className="text-sm font-bold text-[var(--brand-ink)]">{group.label}</p>
+                      <span
+                        className="tabular-nums shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold text-white"
+                        style={{
+                          backgroundColor: done
+                            ? 'var(--brand-secondary)'
+                            : 'var(--brand-muted)',
+                        }}
+                      >
+                        {picked}/{group.pick}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {group.resolvedOptions.map((opt) => {
+                        const count = comboCounts[group.id]?.[opt.label] || 0;
+                        return (
+                          <div
+                            key={opt.id}
+                            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 ${
+                              count > 0
+                                ? 'border-[var(--brand-secondary)] bg-white'
+                                : 'border-black/8 bg-white/80'
+                            }`}
+                          >
+                            <span className="text-xs font-medium text-[var(--brand-ink)] sm:text-sm">
+                              {opt.label}
+                            </span>
+
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateComboOption(group.id, opt.label, -1, group.pick)
+                                }
+                                disabled={count === 0}
+                                aria-label={`Quitar ${opt.label}`}
+                                className="flex h-10 w-10 items-center justify-center rounded-lg border border-black/10 bg-[var(--brand-bg)] text-[var(--brand-ink)] disabled:opacity-35"
+                              >
+                                <Minus aria-hidden="true" className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="tabular-nums min-w-6 text-center text-sm font-bold">
+                                {count}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateComboOption(group.id, opt.label, 1, group.pick)
+                                }
+                                disabled={picked >= group.pick}
+                                aria-label={`Agregar ${opt.label}`}
+                                className="flex h-10 w-10 items-center justify-center rounded-lg text-white disabled:opacity-35"
+                                style={{ backgroundColor: 'var(--brand-secondary)' }}
+                              >
+                                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Variantes excluyentes */}
           {Array.isArray(product.variants) && product.variants.length > 0 && (
             <fieldset>
               <legend className="text-sm font-bold text-[var(--brand-ink)]">
@@ -323,10 +475,13 @@ export function ProductDetailModal({
 
             <button
               type="submit"
-              className="tabular-nums flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm transition active:scale-[0.98]"
+              disabled={!isComboComplete}
+              className="tabular-nums flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               style={{ backgroundColor: 'var(--brand-primary)' }}
             >
-              Agregar al pedido · {formatPrice(totalLinePrice, currencySymbol)}
+              {isComboComplete
+                ? `Agregar al pedido · ${formatPrice(totalLinePrice, currencySymbol)}`
+                : `Completa tu paquete (${totalPicked}/${totalRequiredPick})`}
             </button>
           </div>
         </form>

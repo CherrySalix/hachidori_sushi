@@ -44,10 +44,14 @@ export function App() {
     []
   );
 
-  const featuredProduct = useMemo(
-    () => availableProducts.find((p) => p.featured) || availableProducts[0],
-    [availableProducts]
-  );
+  const featuredProducts = useMemo(() => {
+    const featured = availableProducts.filter((p) => p.featured);
+    return featured.length > 0
+      ? featured
+      : availableProducts[0]
+        ? [availableProducts[0]]
+        : [];
+  }, [availableProducts]);
 
   const filteredProducts = useMemo(
     () =>
@@ -88,10 +92,11 @@ export function App() {
     quantity,
     note,
     selectedExtras = [],
-    selectedVariant = null
+    selectedVariant = null,
+    selectedCombo = []
   ) => {
     if (product.available === false) return;
-    cart.addItem(product, quantity, note, selectedExtras, selectedVariant);
+    cart.addItem(product, quantity, note, selectedExtras, selectedVariant, selectedCombo);
     showToast(`Agregado (${quantity}x): ${product.name}`);
   };
 
@@ -102,7 +107,7 @@ export function App() {
     <div className="min-h-dvh flex flex-col">
       <HeaderHero
         config={businessConfig}
-        featuredProduct={featuredProduct}
+        featuredProducts={featuredProducts}
         onSelectProduct={setSelectedProduct}
         onQuickAdd={handleQuickAdd}
       />
@@ -217,6 +222,7 @@ export function App() {
 
       <ProductDetailModal
         product={selectedProduct}
+        allProducts={availableProducts}
         currencySymbol={businessConfig.business.currencySymbol}
         quickNoteSuggestions={businessConfig.quickNoteSuggestions}
         itemNotePlaceholder={businessConfig.uiText?.itemNotePlaceholder}

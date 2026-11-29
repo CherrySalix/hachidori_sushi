@@ -10,7 +10,8 @@ export function ProductCard({
 }) {
   const hasExtras = Array.isArray(product.extras) && product.extras.length > 0;
   const hasVariants = Array.isArray(product.variants) && product.variants.length > 0;
-  const requiresModal = hasExtras || hasVariants;
+  const hasCombo = Array.isArray(product.comboGroups) && product.comboGroups.length > 0;
+  const requiresModal = hasExtras || hasVariants || hasCombo;
 
   const summaryText =
     product.inside || product.outside
@@ -113,12 +114,12 @@ export function ProductCard({
             {formatPrice(product.price, currencySymbol)}
           </span>
 
-          {(hasExtras || hasVariants) && (
+          {(hasExtras || hasVariants || hasCombo) && (
             <span
               className="text-[10px] font-semibold sm:text-[11px]"
               style={{ color: 'var(--brand-secondary)' }}
             >
-              {hasVariants && !hasExtras ? '+ Opciones' : '+ Extras'}
+              {hasCombo ? '+ Armar' : hasVariants && !hasExtras ? '+ Opciones' : '+ Extras'}
             </span>
           )}
         </div>

@@ -114,6 +114,52 @@ describe('WhatsApp builder', () => {
     expect(message).toContain('*Subtotal estimado:* $75');
   });
 
+  it('includes combo selections cleanly in WhatsApp message', () => {
+    const message = buildWhatsAppMessage({
+      businessName: 'Hachidori Sushi',
+      items: [
+        {
+          id: 'promo-pareja',
+          name: 'Promo Pareja',
+          quantity: 1,
+          price: 360,
+          combo: [
+            {
+              groupId: 'rollos',
+              label: 'Elige 2 rollos (Frescos o Empanizados)',
+              choices: [
+                { label: 'California Roll', quantity: 1 },
+                { label: 'Ebi Roll', quantity: 1 },
+              ],
+            },
+            {
+              groupId: 'bebidas',
+              label: 'Elige 2 bebidas naturales (500 ml)',
+              choices: [
+                { label: 'Horchata', quantity: 1 },
+                { label: 'Jamaica', quantity: 1 },
+              ],
+            },
+          ],
+          note: '',
+        },
+      ],
+      customerName: 'Luis Pérez',
+      deliveryType: 'pickup',
+      deliveryLabel: 'Recoger en local',
+      paymentMethod: 'cash',
+      total: 360,
+    });
+
+    expect(message).toContain('1. 1x Promo Pareja ($360)');
+    expect(message).toContain(
+      '• Elige 2 rollos (Frescos o Empanizados): 1x California Roll, 1x Ebi Roll'
+    );
+    expect(message).toContain(
+      '• Elige 2 bebidas naturales (500 ml): 1x Horchata, 1x Jamaica'
+    );
+  });
+
   it('constructs valid wa.me URL with country code 52', () => {
     const url = buildWhatsAppUrl({
       countryCode: '52',

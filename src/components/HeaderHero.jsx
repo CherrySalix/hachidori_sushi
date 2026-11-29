@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Flame, Phone, Plus, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Flame, Phone, Plus, Sparkles } from 'lucide-react';
 import { formatPrice } from '../utils/formatCurrency.js';
 
-export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAdd }) {
+export function HeaderHero({ config, featuredProducts = [], onSelectProduct, onQuickAdd }) {
   const { business, whatsappNumbers } = config;
   const slides =
     Array.isArray(business.heroSlides) && business.heroSlides.length > 0
@@ -11,6 +11,8 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
         ? [business.heroBackground]
         : [];
   const [slideIndex, setSlideIndex] = useState(0);
+  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const touchStartX = useRef(null);
 
   useEffect(() => {
     if (slides.length <= 1) return undefined;
@@ -28,12 +30,48 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
     return () => window.clearInterval(timer);
   }, [slides.length]);
 
+  useEffect(() => {
+    if (featuredIndex >= featuredProducts.length && featuredProducts.length > 0) {
+      setFeaturedIndex(0);
+    }
+  }, [featuredIndex, featuredProducts.length]);
+
+  const activeFeatured = featuredProducts[featuredIndex] || null;
+  const hasMultipleFeatured = featuredProducts.length > 1;
+
+  const goPrevFeatured = () => {
+    setFeaturedIndex((prev) => (prev - 1 + featuredProducts.length) % featuredProducts.length);
+  };
+
+  const goNextFeatured = () => {
+    setFeaturedIndex((prev) => (prev + 1) % featuredProducts.length);
+  };
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches?.[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e) => {
+    if (!hasMultipleFeatured || touchStartX.current === null) return;
+    const endX = e.changedTouches?.[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (delta > 45) goPrevFeatured();
+    else if (delta < -45) goNextFeatured();
+  };
+
+  const requiresModal =
+    activeFeatured &&
+    ((Array.isArray(activeFeatured.comboGroups) && activeFeatured.comboGroups.length > 0) ||
+      (Array.isArray(activeFeatured.variants) && activeFeatured.variants.length > 0) ||
+      (Array.isArray(activeFeatured.extras) && activeFeatured.extras.length > 0));
+
   return (
     <header
       className="relative overflow-hidden text-white"
       style={{ backgroundColor: 'var(--brand-dark)' }}
     >
-      {/* Carrusel de fondo oscuro a muy baja opacidad */}
+      {/* Carrusel de fondo oscuro con mayor visibilidad de fotos */}
       {slides.length > 0 && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {slides.map((src, index) => (
@@ -44,7 +82,7 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
               width={1200}
               height={640}
               className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-                index === slideIndex ? 'opacity-20' : 'opacity-0'
+                index === slideIndex ? 'opacity-45' : 'opacity-0'
               }`}
             />
           ))}
@@ -52,7 +90,7 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(to bottom, color-mix(in srgb, var(--brand-dark) 80%, transparent), color-mix(in srgb, var(--brand-dark) 86%, transparent), var(--brand-dark))',
+                'linear-gradient(to bottom, color-mix(in srgb, var(--brand-dark) 52%, transparent), color-mix(in srgb, var(--brand-dark) 66%, transparent), var(--brand-dark))',
             }}
           />
         </div>
@@ -89,16 +127,16 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
               style={{ borderColor: 'var(--brand-accent)' }}
             />
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              <h1 className="text-2xl font-extrabold tracking-tight text-white drop-shadow-xs sm:text-3xl">
                 {business.name}
               </h1>
               <p
-                className="text-sm font-semibold tracking-wide"
+                className="text-sm font-semibold tracking-wide drop-shadow-xs"
                 style={{ color: 'var(--brand-secondary)' }}
               >
                 {business.handle}
               </p>
-              <p className="mt-0.5 text-xs text-white/75 sm:text-sm">{business.tagline}</p>
+              <p className="mt-0.5 text-xs text-white/85 sm:text-sm">{business.tagline}</p>
             </div>
           </div>
 
@@ -108,7 +146,7 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
               <a
                 key={line.id}
                 href={`tel:${line.phone}`}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-white/30 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/20 bg-black/35 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-xs transition-colors hover:border-white/35 hover:bg-black/50 focus-visible:outline-2 focus-visible:outline-offset-2"
                 style={{ outlineColor: 'var(--brand-accent)' }}
               >
                 <Phone
@@ -122,20 +160,24 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
           </div>
         </div>
 
-        {/* Tarjeta destacada de temporada (Sushi-Lito) */}
-        {featuredProduct && (
-          <div className="mt-6 overflow-hidden rounded-2xl border border-white/12 bg-white/8 p-3.5 backdrop-blur-xs sm:p-5">
+        {/* Carrusel de productos de temporada / promociones */}
+        {activeFeatured && (
+          <div
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="mt-6 overflow-hidden rounded-2xl border border-white/15 bg-[#0F1417]/82 p-3.5 backdrop-blur-sm sm:p-5"
+          >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_1fr] sm:items-center">
               <div className="relative overflow-hidden rounded-xl bg-black/40">
                 <img
-                  src={featuredProduct.image}
-                  alt={featuredProduct.name}
+                  src={activeFeatured.image}
+                  alt={activeFeatured.name}
                   width={320}
                   height={192}
                   fetchPriority="high"
                   className="h-48 w-full object-cover sm:h-44"
                 />
-                {featuredProduct.badge && (
+                {activeFeatured.badge && (
                   <span
                     className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm"
                     style={{
@@ -144,7 +186,7 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
                     }}
                   >
                     <Sparkles aria-hidden="true" className="h-3 w-3" />
-                    {featuredProduct.badge}
+                    {activeFeatured.badge}
                   </span>
                 )}
               </div>
@@ -153,30 +195,35 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-xl font-bold text-white sm:text-2xl">
-                      {featuredProduct.name}
+                      {activeFeatured.name}
                     </h2>
                     <span
                       className="tabular-nums text-xl font-extrabold sm:text-2xl"
                       style={{ color: 'var(--brand-accent)' }}
                     >
-                      {formatPrice(featuredProduct.price, business.currencySymbol)}
+                      {formatPrice(activeFeatured.price, business.currencySymbol)}
                     </span>
                   </div>
 
                   <div className="mt-2 space-y-1 text-sm text-white/85">
-                    {featuredProduct.inside && (
+                    {activeFeatured.inside && (
                       <p>
-                        <strong className="text-white">PD:</strong> {featuredProduct.inside}
+                        <strong className="text-white">PD:</strong> {activeFeatured.inside}
                       </p>
                     )}
-                    {featuredProduct.outside && (
+                    {activeFeatured.outside && (
                       <p>
-                        <strong className="text-white">PF:</strong> {featuredProduct.outside}
+                        <strong className="text-white">PF:</strong> {activeFeatured.outside}
                       </p>
                     )}
+                    {!activeFeatured.inside &&
+                      !activeFeatured.outside &&
+                      activeFeatured.description && (
+                        <p className="text-white/85">{activeFeatured.description}</p>
+                      )}
                   </div>
 
-                  {featuredProduct.spicy && (
+                  {activeFeatured.spicy && (
                     <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white/90">
                       <Flame aria-hidden="true" className="h-3.5 w-3.5 text-orange-400" />
                       Toque picante · personalizable
@@ -187,23 +234,77 @@ export function HeaderHero({ config, featuredProduct, onSelectProduct, onQuickAd
                 <div className="flex flex-wrap gap-2.5 pt-1">
                   <button
                     type="button"
-                    onClick={() => onQuickAdd(featuredProduct)}
+                    onClick={() =>
+                      requiresModal ? onSelectProduct(activeFeatured) : onQuickAdd(activeFeatured)
+                    }
                     className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition-transform active:scale-[0.98] sm:flex-none"
                     style={{ backgroundColor: 'var(--brand-primary)' }}
                   >
                     <Plus aria-hidden="true" className="h-4 w-4" />
-                    Agregar al pedido
+                    {activeFeatured.comboGroups?.length > 0
+                      ? 'Armar paquete'
+                      : requiresModal
+                        ? 'Elegir opciones'
+                        : 'Agregar al pedido'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectProduct(featuredProduct)}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/12"
-                  >
-                    Cambios o notas
-                  </button>
+
+                  {!requiresModal && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectProduct(activeFeatured)}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/12"
+                    >
+                      Cambios o notas
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
+
+            {/* Controles del carrusel si hay 2+ productos destacados */}
+            {hasMultipleFeatured && (
+              <div className="mt-3.5 flex items-center justify-between border-t border-white/10 pt-3">
+                <button
+                  type="button"
+                  onClick={goPrevFeatured}
+                  aria-label="Promoción o producto anterior"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:bg-white/15"
+                >
+                  <ChevronLeft aria-hidden="true" className="h-5 w-5" />
+                </button>
+
+                <div className="flex items-center gap-2" role="tablist" aria-label="Destacados">
+                  {featuredProducts.map((item, idx) => {
+                    const isActive = idx === featuredIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-label={`Ver ${item.name}`}
+                        onClick={() => setFeaturedIndex(idx)}
+                        className={`h-2.5 rounded-full transition-all ${
+                          isActive ? 'w-7' : 'w-2.5 bg-white/35 hover:bg-white/60'
+                        }`}
+                        style={
+                          isActive ? { backgroundColor: 'var(--brand-accent)' } : undefined
+                        }
+                      />
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={goNextFeatured}
+                  aria-label="Siguiente promoción o producto"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:bg-white/15"
+                >
+                  <ChevronRight aria-hidden="true" className="h-5 w-5" />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

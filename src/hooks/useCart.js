@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-function createLineId(productId, note = '', extras = [], variant = null) {
+function createLineId(productId, note = '', extras = [], variant = null, combo = []) {
   const cleanNote = String(note ?? '').trim().toLowerCase();
   const variantKey = variant?.id ? String(variant.id) : '';
   const extrasKey = [...extras]
     .map((e) => e.id)
     .sort()
     .join(',');
-  return `${productId}::${variantKey}::${extrasKey}::${cleanNote}`;
+  const comboKey = [...combo]
+    .map(
+      (g) =>
+        `${g.groupId}:${[...g.choices]
+          .map((c) => `${c.label}=${c.quantity}`)
+          .sort()
+          .join('+')}`
+    )
+    .sort()
+    .join('|');
+  return `${productId}::${variantKey}::${extrasKey}::${comboKey}::${cleanNote}`;
 }
 
 function readStoredState(storageKey) {
@@ -39,7 +49,14 @@ export function useCart(storageKey) {
   }, [storageKey, state]);
 
   const addItem = useCallback(
-    (product, quantity = 1, note = '', selectedExtras = [], selectedVariant = null) => {
+    (
+      product,
+      quantity = 1,
+      note = '',
+      selectedExtras = [],
+      selectedVariant = null,
+      selectedCombo = []
+    ) => {
       if (!product || product.available === false) return;
       const trimmedNote = String(note ?? '').trim();
       const qty = Math.max(1, Number(quantity) || 1);
@@ -55,13 +72,29 @@ export function useCart(storageKey) {
           }
         : null;
 
+      const cleanCombo = Array.isArray(selectedCombo)
+        ? selectedCombo
+            .filter((g) => Array.isArray(g.choices) && g.choices.length > 0)
+            .map((g) => ({
+              groupId: g.groupId,
+              label: g.label,
+              choices: g.choices.map((c) => ({ label: c.label, quantity: Number(c.quantity) })),
+            }))
+        : [];
+
       const basePrice = cleanVariant ? cleanVariant.price : Number(product.price);
       const cleanExtras = Array.isArray(selectedExtras)
         ? selectedExtras.map((e) => ({ id: e.id, label: e.label, price: Number(e.price) || 0 }))
         : [];
       const extrasTotal = cleanExtras.reduce((sum, e) => sum + e.price, 0);
       const unitPrice = basePrice + extrasTotal;
-      const lineId = createLineId(product.id, trimmedNote, cleanExtras, cleanVariant);
+      const lineId = createLineId(
+        product.id,
+        trimmedNote,
+        cleanExtras,
+        cleanVariant,
+        cleanCombo
+      );
 
       setState((prev) => {
         const existingIndex = prev.items.findIndex((item) => item.lineId === lineId);
@@ -86,6 +119,7 @@ export function useCart(storageKey) {
               price: unitPrice,
               variant: cleanVariant,
               extras: cleanExtras,
+              combo: cleanCombo,
               image: product.image,
               quantity: qty,
               note: trimmedNote,
@@ -120,7 +154,8 @@ export function useCart(storageKey) {
         target.id,
         trimmed,
         target.extras || [],
-        target.variant || null
+        target.variant || null,
+        target.combo || []
       );
       if (nextLineId === lineId) {
         return {

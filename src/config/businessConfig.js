@@ -153,6 +153,7 @@ export const businessConfig = {
   // - available: false (oculta el platillo si está agotado)
   // - variantsLabel: 'Elige tamaño' y variants: [{ id, label, price }] (opciones excluyentes)
   // - extras: [{ id, label, price }] (adicionales opcionales acumulables)
+  // - comboGroups: [{ id, label, pick, fromCategories?, excludeIds?, options? }] (paquetes armables)
   products: [
     // --- TEMPORADA ---
     {
@@ -168,6 +169,41 @@ export const businessConfig = {
       description: 'Edición especial por temporada.',
       image: promoDemo2Img,
       altImage: promoDemoImg,
+    },
+    {
+      id: 'promo-pareja',
+      name: 'Promo Pareja',
+      category: 'temporada',
+      price: 360,
+      featured: true,
+      badge: 'Promo',
+      spicy: false,
+      inside: null,
+      outside: null,
+      description:
+        '2 rollos (empanizados o frescos; no incluye salmón, atún ni especialidades) + 2 kushiagues de queso + 2 bebidas naturales de 500 ml.',
+      comboGroups: [
+        {
+          id: 'rollos',
+          label: 'Elige 2 rollos (Frescos o Empanizados)',
+          pick: 2,
+          fromCategories: ['frescos', 'empanizados'],
+          excludeIds: ['norituni-roll', 'norisen-roll'],
+        },
+        {
+          id: 'kushiagues',
+          label: 'Elige 2 kushiagues de queso',
+          pick: 2,
+          options: ['Bolita de Queso Gouda', 'Bolita de Queso Crema'],
+        },
+        {
+          id: 'bebidas',
+          label: 'Elige 2 bebidas naturales (500 ml)',
+          pick: 2,
+          options: ['Horchata', 'Jamaica', 'Tamarindo'],
+        },
+      ],
+      image: flyerImg,
     },
 
     // --- GOHAN ---
