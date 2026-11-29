@@ -27,14 +27,14 @@ export function StickyFilterBar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label="Buscar productos en el menú"
-            className="min-h-[44px] w-full rounded-xl border border-black/12 bg-white py-2.5 pr-11 pl-10 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-black/12 bg-white py-2.5 pr-12 pl-10 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]/25 focus:outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
               aria-label="Limpiar búsqueda"
-              className="absolute right-1.5 flex h-9 w-9 items-center justify-center rounded-lg text-[var(--brand-muted)] transition hover:bg-black/5 hover:text-[var(--brand-ink)]"
+              className="absolute right-0.5 flex h-11 w-11 items-center justify-center rounded-lg text-[var(--brand-muted)] transition hover:bg-black/5 hover:text-[var(--brand-ink)]"
             >
               <X className="h-4 w-4" />
             </button>

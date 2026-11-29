@@ -76,7 +76,7 @@ export function ProductCard({
               ? `Elegir ${hasVariants ? 'opciones' : 'extras'} para ${product.name}`
               : `Agregar ${product.name} al carrito`
           }
-          className="absolute right-2 bottom-2 flex h-9 w-9 items-center justify-center rounded-full text-white shadow-md transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="absolute right-2 bottom-2 flex h-11 w-11 items-center justify-center rounded-full text-white shadow-md transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2"
           style={{
             backgroundColor: 'var(--brand-primary)',
             outlineColor: 'var(--brand-dark)',

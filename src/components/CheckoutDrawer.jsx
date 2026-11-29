@@ -290,7 +290,7 @@ export function CheckoutDrawer({
                               type="button"
                               onClick={() => onUpdateQuantity(item.lineId, -1)}
                               aria-label={`Quitar uno de ${item.name}`}
-                              className="flex h-10 w-9 items-center justify-center rounded-l-xl hover:bg-black/5"
+                              className="flex h-11 w-10 items-center justify-center rounded-l-xl hover:bg-black/5"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
@@ -301,7 +301,7 @@ export function CheckoutDrawer({
                               type="button"
                               onClick={() => onUpdateQuantity(item.lineId, 1)}
                               aria-label={`Agregar uno más de ${item.name}`}
-                              className="flex h-10 w-9 items-center justify-center rounded-r-xl hover:bg-black/5"
+                              className="flex h-11 w-10 items-center justify-center rounded-r-xl hover:bg-black/5"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
@@ -311,7 +311,7 @@ export function CheckoutDrawer({
                             type="button"
                             onClick={() => onRemoveItem(item.lineId)}
                             aria-label={`Eliminar ${item.name}`}
-                            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--brand-muted)] transition hover:bg-red-50 hover:text-[var(--brand-primary)]"
+                            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--brand-muted)] transition hover:bg-red-50 hover:text-[var(--brand-primary)]"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -329,7 +329,7 @@ export function CheckoutDrawer({
                             'Cambios o alergias para este platillo…'
                           }
                           aria-label={`Nota para ${item.name}`}
-                          className="min-h-[40px] w-full rounded-xl border border-black/10 bg-[var(--brand-bg)] px-3 py-2 text-xs text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:bg-white focus:outline-none"
+                          className="min-h-[44px] w-full rounded-xl border border-black/10 bg-[var(--brand-bg)] px-3 py-2 text-xs text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:bg-white focus-visible:ring-2 focus-visible:ring-[var(--brand-secondary)]/25 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -354,7 +354,7 @@ export function CheckoutDrawer({
                     config.uiText?.generalNotePlaceholder ||
                     'Ej. Alergias, salsas extras, cubiertos extra, etc.'
                   }
-                  className="mt-2 w-full rounded-xl border border-black/12 bg-[var(--brand-bg)] px-3.5 py-2.5 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:bg-white focus:outline-none"
+                  className="mt-2 w-full rounded-xl border border-black/12 bg-[var(--brand-bg)] px-3.5 py-2.5 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:bg-white focus-visible:ring-2 focus-visible:ring-[var(--brand-secondary)]/25 focus:outline-none"
                 />
               </section>
 
@@ -369,7 +369,9 @@ export function CheckoutDrawer({
                   </label>
                   <input
                     id="customer-name"
+                    name="customerName"
                     type="text"
+                    autoComplete="name"
                     required
                     value={customerName}
                     onChange={(e) => {
@@ -377,10 +379,10 @@ export function CheckoutDrawer({
                       if (nameError) setNameError('');
                     }}
                     placeholder="Ej. María González"
-                    className={`mt-1.5 min-h-[44px] w-full rounded-xl border bg-[var(--brand-bg)] px-3.5 py-2.5 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:bg-white focus:outline-none ${
+                    className={`mt-1.5 min-h-[44px] w-full rounded-xl border bg-[var(--brand-bg)] px-3.5 py-2.5 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:bg-white focus-visible:ring-2 focus:outline-none ${
                       nameError
-                        ? 'border-red-500 focus:border-red-600'
-                        : 'border-black/15 focus:border-[var(--brand-primary)]'
+                        ? 'border-red-500 focus:border-red-600 focus-visible:ring-red-500/25'
+                        : 'border-black/15 focus:border-[var(--brand-primary)] focus-visible:ring-[var(--brand-primary)]/25'
                     }`}
                   />
                   {nameError && (
@@ -510,7 +512,7 @@ export function CheckoutDrawer({
                           config.uiText?.addressReferencePlaceholder ||
                           'Ej. Casa azul, portón negro o pega un link de Maps'
                         }
-                        className="mt-1.5 min-h-[44px] w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:outline-none sm:text-sm"
+                        className="mt-1.5 min-h-[44px] w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus-visible:ring-2 focus-visible:ring-[var(--brand-secondary)]/25 focus:outline-none sm:text-sm"
                       />
                     </div>
                   </div>
@@ -568,7 +570,7 @@ export function CheckoutDrawer({
                         subtotal,
                         currencySymbol
                       )})`}
-                      className="tabular-nums mt-1.5 min-h-[44px] w-full rounded-xl border border-black/15 bg-white px-3.5 py-2 text-sm text-[var(--brand-ink)] focus:border-[var(--brand-primary)] focus:outline-none"
+                      className="tabular-nums mt-1.5 min-h-[44px] w-full rounded-xl border border-black/15 bg-white px-3.5 py-2 text-sm text-[var(--brand-ink)] focus:border-[var(--brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]/25 focus:outline-none"
                     />
                     {changeInfo.hasValue && (
                       <p

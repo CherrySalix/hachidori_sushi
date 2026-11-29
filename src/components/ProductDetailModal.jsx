@@ -270,7 +270,7 @@ export function ProductDetailModal({
                     key={tag}
                     type="button"
                     onClick={() => toggleQuickTag(tag)}
-                    className={`min-h-[38px] rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`min-h-[44px] rounded-full px-3.5 py-2 text-xs font-semibold transition ${
                       selected
                         ? 'text-white'
                         : 'border border-black/12 bg-[var(--brand-bg)] text-[var(--brand-ink)] hover:border-black/25'
@@ -293,7 +293,7 @@ export function ProductDetailModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={itemNotePlaceholder}
-              className="mt-3 w-full rounded-xl border border-black/15 bg-[var(--brand-bg)] px-3.5 py-2.5 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:bg-white focus:outline-none"
+              className="mt-3 w-full rounded-xl border border-black/15 bg-[var(--brand-bg)] px-3.5 py-2.5 text-sm text-[var(--brand-ink)] placeholder:text-[var(--brand-muted)] focus:border-[var(--brand-secondary)] focus:bg-white focus-visible:ring-2 focus-visible:ring-[var(--brand-secondary)]/25 focus:outline-none"
             />
           </div>
 
